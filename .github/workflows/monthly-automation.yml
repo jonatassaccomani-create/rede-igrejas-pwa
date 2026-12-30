@@ -1,0 +1,78 @@
+name: Automação Mensal (Lembretes e Saúde da Rede)
+
+on:
+  # Executa todo dia 5 às 09:00 BRT (12:00 UTC)
+  schedule:
+    - cron: '0 12 5 * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Executar em modo simulação (não dispara e-mails/WhatsApp)'
+        required: true
+        default: 'true'
+        type: choice
+        options:
+          - 'true'
+          - 'false'
+      period_type:
+        description: 'Tipo de período'
+        required: true
+        default: 'semestral'
+        type: choice
+        options:
+          - semestral
+          - mensal
+      reference_date:
+        description: 'Data de referência (YYYY-MM-01, opcional)'
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  automation:
+    runs-on: ubuntu-latest
+    env:
+      # Secrets obrigatórios para produção (Configurações → Secrets and variables → Actions)
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      APP_BASE_URL: ${{ secrets.APP_BASE_URL }}
+
+      # Disparo de e-mail via Resend (opcional)
+      RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+      EMAIL_FROM: ${{ secrets.EMAIL_FROM }}
+      ADMIN_SUMMARY_EMAIL: ${{ secrets.ADMIN_SUMMARY_EMAIL }}
+
+      # Disparo via WhatsApp: evolution | zapi | none (opcional)
+      WHATSAPP_PROVIDER: ${{ vars.WHATSAPP_PROVIDER || 'none' }}
+      WHATSAPP_API_URL: ${{ secrets.WHATSAPP_API_URL }}
+      WHATSAPP_API_TOKEN: ${{ secrets.WHATSAPP_API_TOKEN }}
+      WHATSAPP_INSTANCE: ${{ secrets.WHATSAPP_INSTANCE }}
+
+      # Parâmetros da execução
+      DRY_RUN: ${{ inputs.dry_run || 'false' }}
+      REPORT_PERIOD_TYPE: ${{ inputs.period_type || 'semestral' }}
+      REFERENCE_DATE: ${{ inputs.reference_date || '' }}
+
+    steps:
+      - name: Checkout do repositório
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Executar lembrete de igrejas pendentes
+        run: node --experimental-strip-types automation/reminder_job.ts
+
+      - name: Gerar resumo executivo de saúde da rede
+        run: node --experimental-strip-types automation/health_summary_job.ts
+
+      - name: Publicar artefatos da execução (JSON/MD/HTML)
+        uses: actions/upload-artifact@v4
+        with:
+          name: relatorios-automacao-${{ github.run_id }}
+          path: automation/out/
+          retention-days: 30

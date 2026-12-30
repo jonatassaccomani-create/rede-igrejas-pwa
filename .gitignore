@@ -1,0 +1,28 @@
+# Dependências e build
+node_modules/
+dist/
+*.local
+
+# Variáveis de ambiente e segredos
+.env
+.env.*
+!.env.example
+
+# Saídas locais de automação (dry-run)
+automation/out/
+
+# Uploads/ambiente do workspace
+upload/
+.android/
+.gradle/
+.gemini/
+.cache/
+.npm/
+.bash_logout
+.bashrc
+.profile
+
+# Sistema / IDE
+.DS_Store
+Thumbs.db
+*.log
